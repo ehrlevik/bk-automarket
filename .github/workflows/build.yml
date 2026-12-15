@@ -1,0 +1,46 @@
+name: build-jar
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12'
+      - name: Port sources to Yarn names
+        run: python tools/port_to_yarn.py
+      - name: Build
+        shell: bash
+        run: |
+          set +e
+          gradle --no-daemon build --stacktrace 2>&1 | tee build.log
+          code=${PIPESTATUS[0]}
+          grep 'error:' build.log > errors.txt || true
+          exit $code
+      - name: Upload jar
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bk-automarket-jar
+          path: build/libs/*.jar
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build.log
+            errors.txt
+            
