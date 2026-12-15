@@ -1,4 +1,6 @@
+
 name: build-jar
+
 on:
   workflow_dispatch:
   push:
@@ -7,20 +9,32 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
+      - name: Reassemble source archive
+        run: |
+          cat source.part* > source.zip
+          unzip -q source.zip
+          cp -a automarket/. .
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12'
+
       - name: Port sources to Yarn names
         run: python tools/port_to_yarn.py
+
       - name: Build
         shell: bash
         run: |
@@ -29,12 +43,14 @@ jobs:
           code=${PIPESTATUS[0]}
           grep 'error:' build.log > errors.txt || true
           exit $code
+
       - name: Upload jar
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: bk-automarket-jar
           path: build/libs/*.jar
+
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
